@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The House Always Wins — Financial Persona Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --felt:    #0d3b2e;
+    --felt2:   #0a2e22;
+    --gold:    #c8922a;
+    --gold2:   #e8b84b;
+    --cream:   #f5edd8;
+    --red:     #c0392b;
+    --chip1:   #e74c3c;
+    --chip2:   #3498db;
+    --chip3:   #2ecc71;
+    --chip4:   #9b59b6;
+    --dark:    #0a1a10;
+    --panel:   rgba(255,255,255,0.06);
+    --border:  rgba(200,146,42,0.3);
+    --text:    #f0e6cc;
+    --muted:   #8a9e8a;
+    --danger:  #e74c3c;
+    --safe:    #27ae60;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--felt2);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Felt texture overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px),
+      repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── SCREENS ─────────────────────────────────────── */
+  .screen { display: none; position: relative; z-index: 1; }
+  .screen.active { display: block; }
+
+  /* ── HEADER ──────────────────────────────────────── */
+  .top-bar {
+    background: linear-gradient(180deg, #040f08 0%, var(--felt2) 100%);
+    border-bottom: 2px solid var(--gold);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .top-bar h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem; color: var(--gold);
+    letter-spacing: 0.05em;
+  }
+  .top-bar .persona-badge {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 6px 14px; border-radius: 20px;
+    font-size: 0.82rem; color: var(--cream);
+  }
+  .top-bar .persona-badge .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gold2);
+  }
+
+  /* ── TITLE SCREEN ────────────────────────────────── */
+  #screen-title {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 40px 20px;
+    background: radial-gradient(ellipse at 50% 0%, #1a5c3a 0%, var(--felt2) 60%);
+  }
+  #screen-title.active { display: flex; }
+
+  .title-ornament {
+    font-size: 3rem; margin-bottom: 8px;
+    filter: drop-shadow(0 0 20px rgba(200,146,42,0.6));
+  }
+  .title-main {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.2rem, 6vw, 4rem);
+    font-weight: 900; color: var(--gold2);
+    text-align: center; line-height: 1.1;
+    text-shadow: 0 4px 30px rgba(200,146,42,0.4);
+    margin-bottom: 6px;
+  }
+  .title-sub {
+    font-size: 0.95rem; color: var(--muted);
+    letter-spacing: 0.15em; text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+
+  /* ── CHARACTER CARDS ─────────────────────────────── */
+  .character-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px; max-width: 900px; width: 100%;
+    margin-bottom: 32px;
+  }
+  .char-card {
+    background: linear-gradient(160deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 24px;
+    cursor: pointer; transition: all 0.25s;
+    position: relative; overflow: hidden;
+  }
+  .char-card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 3px;
+    background: var(--char-color, var(--gold));
+    border-radius: 16px 16px 0 0;
+  }
+  .char-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--char-color, var(--gold));
+    box-shadow: 0 12px 40px rgba(0,0,0,0.4), 0 0 0 1px var(--char-color, var(--gold));
+  }
+  .char-card.selected {
+    border-color: var(--char-color, var(--gold));
+    box-shadow: 0 0 0 2px var(--char-color, var(--gold)), 0 12px 40px rgba(0,0,0,0.5);
+    background: linear-gradient(160deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 100%);
+  }
+  .char-avatar { font-size: 2.8rem; margin-bottom: 12px; }
+  .char-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem; font-weight: 700;
+    color: var(--char-color, var(--gold2));
+    margin-bottom: 4px;
+  }
+  .char-tagline { font-size: 0.78rem; color: var(--muted); margin-bottom: 14px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .char-stats { display: flex; flex-direction: column; gap: 6px; }
+  .char-stat { display: flex; justify-content: space-between; font-size: 0.83rem; }
+  .char-stat .label { color: var(--muted); }
+  .char-stat .value { color: var(--cream); font-family: 'DM Mono', monospace; font-weight: 500; }
+  .char-goal {
+    margin-top: 12px; padding: 10px 12px;
+    background: rgba(0,0,0,0.25); border-radius: 8px;
+    font-size: 0.8rem; color: var(--gold);
+    border-left: 2px solid var(--gold);
+  }
+  .char-goal strong { display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 3px; }
+
+  /* ── BUTTONS ─────────────────────────────────────── */
+  .btn {
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600; font-size: 0.9rem;
+    padding: 14px 32px; border-radius: 10px;
+    border: none; cursor: pointer;
+    transition: all 0.2s; letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%);
+    color: var(--dark);
+    box-shadow: 0 4px 20px rgba(200,146,42,0.4);
+  }
+  .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(200,146,42,0.5); }
+  .btn-gold:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-outline {
+    background: transparent;
+    color: var(--text); border: 1px solid var(--border);
+  }
+  .btn-outline:hover { border-color: var(--gold); color: var(--gold); }
+  .btn-sm { padding: 8px 18px; font-size: 0.8rem; }
+  .btn-danger {
+    background: linear-gradient(135deg, #c0392b, #e74c3c);
+    color: white;
+  }
+
+  /* ── MAIN GAME LAYOUT ────────────────────────────── */
+  #screen-game { min-height: 100vh; }
+  #screen-game.active { display: block; }
+
+  .game-layout {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 0;
+    min-height: calc(100vh - 56px);
+  }
+
+  /* ── SIDEBAR ─────────────────────────────────────── */
+  .sidebar {
+    background: linear-gradient(180deg, #061a0e 0%, #040f08 100%);
+    border-right: 1px solid var(--border);
+    padding: 20px;
+    display: flex; flex-direction: column; gap: 16px;
+    position: sticky; top: 56px; height: calc(100vh - 56px);
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+  .sidebar-section h3 {
+    font-size: 0.68rem; text-transform: uppercase;
+    letter-spacing: 0.15em; color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .balance-display {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem; font-weight: 700;
+    color: var(--gold2);
+    text-shadow: 0 0 20px rgba(232,184,75,0.3);
+  }
+  .balance-change {
+    font-size: 0.8rem; font-family: 'DM Mono', monospace;
+    margin-top: 2px;
+  }
+  .balance-change.pos { color: var(--safe); }
+  .balance-change.neg { color: var(--danger); }
+
+  .goal-section { }
+  .goal-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+  .goal-text { font-size: 0.9rem; color: var(--cream); margin-bottom: 10px; }
+  .progress-bar-wrap {
+    background: rgba(0,0,0,0.4); border-radius: 20px;
+    height: 10px; overflow: hidden; margin-bottom: 4px;
+  }
+  .progress-bar-fill {
+    height: 100%; border-radius: 20px;
+    background: linear-gradient(90deg, var(--gold), var(--gold2));
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .progress-pct { font-size: 0.75rem; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-row .s-label { font-size: 0.78rem; color: var(--muted); }
+  .stat-row .s-val { font-size: 0.82rem; font-family: 'DM Mono', monospace; color: var(--cream); }
+  .stat-row .s-val.red { color: var(--danger); }
+  .stat-row .s-val.green { color: var(--safe); }
+
+  .nav-tabs {
+    display: flex; gap: 6px; flex-direction: column;
+  }
+  .nav-tab {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 8px;
+    cursor: pointer; transition: all 0.2s;
+    font-size: 0.85rem; font-weight: 500;
+    border: 1px solid transparent;
+    color: var(--muted);
+  }
+  .nav-tab:hover { background: var(--panel); color: var(--cream); }
+  .nav-tab.active { background: rgba(200,146,42,0.15); border-color: var(--border); color: var(--gold2); }
+  .nav-tab .tab-icon { font-size: 1.1rem; }
+
+  /* ── MAIN CONTENT ────────────────────────────────── */
+  .main-content { padding: 28px; overflow-y: auto; }
+
+  .game-panel { display: none; }
+  .game-panel.active { display: block; }
+
+  .panel-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem; font-weight: 700;
+    color: var(--gold2); margin-bottom: 4px;
+  }
+  .panel-subtitle { font-size: 0.85rem; color: var(--muted); margin-bottom: 28px; }
+
+  /* ── ROULETTE ────────────────────────────────────── */
+  .roulette-wheel-wrap {
+    display: flex; justify-content: center; margin-bottom: 28px;
+  }
+  .roulette-wheel {
+    width: 200px; height: 200px; border-radius: 50%;
+    border: 6px solid var(--gold);
+    box-shadow: 0 0 40px rgba(200,146,42,0.3), inset 0 0 30px rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center;
+    position: relative; transition: transform 3s cubic-bezier(0.17, 0.67, 0.12, 1.0);
+    background: conic-gradient(
+      #c0392b 0deg 18deg, #1a1a1a 18deg 27deg,
+      #c0392b 27deg 45deg, #1a1a1a 45deg 54deg,
+      #c0392b 54deg 72deg, #1a1a1a 72deg 81deg,
+      #c0392b 81deg 99deg, #1a1a1a 99deg 108deg,
+      #c0392b 108deg 126deg, #1a1a1a 126deg 135deg,
+      #c0392b 135deg 153deg, #1a1a1a 153deg 162deg,
+      #c0392b 162deg 180deg, #1a1a1a 180deg 189deg,
+      #c0392b 189deg 207deg, #1a1a1a 207deg 216deg,
+      #c0392b 216deg 234deg, #1a1a1a 234deg 243deg,
+      #c0392b 243deg 261deg, #27ae60 261deg 270deg,
+      #c0392b 270deg 288deg, #27ae60 288deg 297deg,
+      #c0392b 297deg 315deg, #1a1a1a 315deg 324deg,
+      #c0392b 324deg 342deg, #1a1a1a 342deg 351deg,
+      #c0392b 351deg 360deg
+    );
+  }
+  .roulette-center {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: radial-gradient(circle, #1a3a20 0%, #0a1a10 100%);
+    border: 3px solid var(--gold);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; z-index: 2;
+    box-shadow: 0 0 20px rgba(0,0,0,0.8);
+  }
+  .roulette-pointer {
+    position: absolute; top: -10px; left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 8px solid transparent;
+    border-right: 8px solid transparent;
+    border-top: 18px solid var(--gold2);
+    filter: drop-shadow(0 0 6px var(--gold));
+    z-index: 10;
+  }
+
+  .bet-options {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px; margin-bottom: 20px;
+  }
+  .bet-opt {
+    padding: 14px; border-radius: 10px;
+    cursor: pointer; text-align: center;
+    border: 2px solid transparent;
+    transition: all 0.2s; font-weight: 600;
+  }
+  .bet-opt.red-bet { background: rgba(192,57,43,0.2); color: #e74c3c; border-color: rgba(192,57,43,0.3); }
+  .bet-opt.black-bet { background: rgba(26,26,26,0.4); color: #bbb; border-color: rgba(100,100,100,0.3); }
+  .bet-opt.green-bet { background: rgba(39,174,96,0.2); color: #2ecc71; border-color: rgba(39,174,96,0.3); }
+  .bet-opt:hover, .bet-opt.selected { border-color: var(--gold); transform: scale(1.03); }
+  .bet-opt .payout { font-size: 0.72rem; color: var(--muted); margin-top: 3px; font-weight: 400; }
+
+  /* ── SLOTS ───────────────────────────────────────── */
+  .slot-machine {
+    background: linear-gradient(180deg, #1a0a0a 0%, #0a0505 100%);
+    border: 3px solid var(--gold); border-radius: 16px;
+    padding: 24px; max-width: 420px; margin: 0 auto 28px;
+    box-shadow: 0 0 60px rgba(200,146,42,0.15), inset 0 0 40px rgba(0,0,0,0.5);
+  }
+  .slot-reels {
+    display: flex; gap: 8px; justify-content: center;
+    margin-bottom: 20px;
+  }
+  .reel {
+    width: 80px; height: 90px;
+    background: #000; border: 2px solid rgba(200,146,42,0.4);
+    border-radius: 8px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.8rem;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+    position: relative;
+  }
+  .reel.spinning { animation: reelSpin 0.12s linear infinite; }
+  @keyframes reelSpin {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(-20px); }
+  }
+  .reel-symbol { transition: transform 0.1s; }
+  .slot-lever-area { text-align: center; }
+
+  /* ── LOTTERY ─────────────────────────────────────── */
+  .scratch-area {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 12px; max-width: 400px; margin: 0 auto 24px;
+  }
+  .scratch-cell {
+    background: linear-gradient(135deg, #c8922a, #8B6914);
+    border-radius: 12px; padding: 0;
+    aspect-ratio: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.8rem; position: relative; overflow: hidden;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    border: 2px solid rgba(200,146,42,0.5);
+    transition: transform 0.15s;
+  }
+  .scratch-cell:hover:not(.revealed) { transform: scale(1.05); }
+  .scratch-cell.revealed {
+    background: #0a1a10;
+    cursor: default; transform: none;
+  }
+  .scratch-cell .cover {
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, #c8922a 0%, #a07820 50%, #c8922a 100%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; color: rgba(0,0,0,0.6);
+    font-weight: 700; letter-spacing: 0.1em;
+    transition: opacity 0.3s;
+  }
+  .scratch-cell.revealed .cover { opacity: 0; pointer-events: none; }
+  .scratch-cell .prize { opacity: 0; transition: opacity 0.3s 0.2s; font-size: 1.6rem; }
+  .scratch-cell.revealed .prize { opacity: 1; }
+  .lottery-ticket-cost { text-align: center; font-size: 0.83rem; color: var(--muted); margin-bottom: 16px; }
+
+  /* ── BET AMOUNT ──────────────────────────────────── */
+  .bet-amount-section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px; margin-bottom: 20px;
+  }
+  .bet-amount-section h4 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 12px; }
+  .bet-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace; font-weight: 500;
+    font-size: 0.78rem; cursor: pointer;
+    border: 3px solid rgba(255,255,255,0.3);
+    transition: all 0.2s;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .chip:hover { transform: scale(1.1) translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
+  .chip.selected { transform: scale(1.12) translateY(-4px); box-shadow: 0 0 0 3px var(--gold), 0 8px 20px rgba(0,0,0,0.5); }
+  .chip-clear { font-size: 0.7rem; color: var(--muted); cursor: pointer; align-self: center; margin-left: 4px; }
+  .chip-clear:hover { color: var(--danger); }
+  .current-bet { margin-top: 10px; font-size: 0.82rem; color: var(--muted); }
+  .current-bet span { color: var(--gold2); font-family: 'DM Mono', monospace; font-weight: 500; }
+
+  /* ── RESULT POPUP ────────────────────────────────── */
+  .result-toast {
+    position: fixed; top: 80px; right: 24px;
+    background: var(--dark); border: 2px solid;
+    border-radius: 14px; padding: 16px 20px;
+    font-size: 0.9rem; font-weight: 600;
+    transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 200; max-width: 260px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  }
+  .result-toast.win { border-color: var(--safe); color: var(--safe); }
+  .result-toast.lose { border-color: var(--danger); color: var(--danger); }
+  .result-toast.show { transform: translateX(0); }
+  .result-toast .result-amount { font-family: 'Playfair Display', serif; font-size: 1.4rem; }
+  .result-toast .result-msg { font-size: 0.75rem; margin-top: 2px; opacity: 0.8; color: var(--text); font-weight: 400; }
+
+  /* ── LEDGER ──────────────────────────────────────── */
+  .ledger-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+  .ledger-table th {
+    text-align: left; padding: 8px 12px;
+    font-size: 0.7rem; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .ledger-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .ledger-table tr:last-child td { border-bottom: none; }
+  .ledger-table .amt-pos { color: var(--safe); font-family: 'DM Mono', monospace; }
+  .ledger-table .amt-neg { color: var(--danger); font-family: 'DM Mono', monospace; }
+  .ledger-table .type-badge {
+    padding: 2px 8px; border-radius: 4px;
+    font-size: 0.68rem; font-weight: 600; text-transform: uppercase;
+  }
+  .badge-roulette { background: rgba(192,57,43,0.2); color: #e74c3c; }
+  .badge-slots { background: rgba(155,89,182,0.2); color: #bb86fc; }
+  .badge-lottery { background: rgba(200,146,42,0.2); color: var(--gold2); }
+  .badge-start { background: rgba(39,174,96,0.2); color: var(--safe); }
+
+  /* ── SUMMARY SCREEN ──────────────────────────────── */
+  #screen-summary { min-height: 100vh; padding: 40px 20px; }
+  #screen-summary.active { display: flex; flex-direction: column; align-items: center; }
+  .summary-card {
+    background: linear-gradient(160deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 100%);
+    border: 1px solid var(--border); border-radius: 20px;
+    padding: 36px; max-width: 680px; width: 100%;
+    margin-bottom: 24px;
+  }
+  .summary-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem; color: var(--gold2);
+    margin-bottom: 6px;
+  }
+  .summary-stat-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 16px; margin: 24px 0;
+  }
+  .summary-stat {
+    background: rgba(0,0,0,0.3); border-radius: 12px;
+    padding: 16px; border: 1px solid rgba(255,255,255,0.05);
+  }
+  .summary-stat .ss-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+  .summary-stat .ss-val { font-family: 'Playfair Display', serif; font-size: 1.5rem; }
+  .summary-stat .ss-val.red { color: var(--danger); }
+  .summary-stat .ss-val.green { color: var(--safe); }
+  .summary-stat .ss-val.gold { color: var(--gold2); }
+
+  .insight-box {
+    background: rgba(200,146,42,0.08); border: 1px solid rgba(200,146,42,0.25);
+    border-left: 4px solid var(--gold); border-radius: 10px;
+    padding: 16px 20px; margin-bottom: 16px;
+  }
+  .insight-box .ib-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--gold); margin-bottom: 6px; }
+  .insight-box p { font-size: 0.87rem; color: var(--cream); line-height: 1.6; }
+
+  .standard-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .std-tag {
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 0.72rem; font-weight: 600;
+    background: rgba(200,146,42,0.15); color: var(--gold);
+    border: 1px solid rgba(200,146,42,0.3);
+  }
+
+  /* ── REFLECTION QUESTIONS ────────────────────────── */
+  .reflection-grid { display: flex; flex-direction: column; gap: 14px; }
+  .reflect-q {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .reflect-q .rq-num { font-size: 0.7rem; color: var(--gold); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+  .reflect-q p { font-size: 0.87rem; color: var(--cream); line-height: 1.5; }
+
+  /* ── ODDS DISPLAY ────────────────────────────────── */
+  .odds-info {
+    background: rgba(0,0,0,0.3); border-radius: 10px;
+    padding: 12px 16px; margin-bottom: 16px;
+    font-size: 0.78rem; color: var(--muted);
+    border: 1px solid rgba(255,255,255,0.05);
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .odds-item { display: flex; align-items: center; gap: 6px; }
+  .odds-item .odot { width: 8px; height: 8px; border-radius: 50%; }
+  .odds-item span { color: var(--cream); font-family: 'DM Mono', monospace; }
+
+  /* ── WEEKLY INCOME REMINDER ──────────────────────── */
+  .week-banner {
+    background: linear-gradient(135deg, rgba(200,146,42,0.1), rgba(200,146,42,0.05));
+    border: 1px solid rgba(200,146,42,0.2); border-radius: 10px;
+    padding: 10px 16px; margin-bottom: 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 0.83rem;
+  }
+  .week-banner .wb-label { color: var(--muted); }
+  .week-banner .wb-val { color: var(--gold2); font-family: 'DM Mono', monospace; font-weight: 600; }
+
+  /* ── SPIN RESULT ─────────────────────────────────── */
+  .spin-result-display {
+    text-align: center; padding: 12px;
+    font-size: 1.1rem; font-weight: 600;
+    border-radius: 8px; margin-bottom: 16px;
+    min-height: 48px; display: flex; align-items: center;
+    justify-content: center;
+  }
+  .spin-result-display.win { background: rgba(39,174,96,0.15); color: var(--safe); border: 1px solid rgba(39,174,96,0.3); }
+  .spin-result-display.lose { background: rgba(192,57,43,0.15); color: var(--danger); border: 1px solid rgba(192,57,43,0.3); }
+  .spin-result-display.neutral { background: var(--panel); color: var(--muted); border: 1px solid var(--border); }
+
+  /* ── SAVINGS COMPARISON ──────────────────────────── */
+  .savings-compare {
+    background: rgba(39,174,96,0.08); border: 1px solid rgba(39,174,96,0.2);
+    border-radius: 10px; padding: 14px 16px; margin-top: 16px;
+  }
+  .savings-compare .sc-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--safe); margin-bottom: 6px; }
+  .savings-compare p { font-size: 0.83rem; color: var(--cream); }
+  .savings-compare strong { color: var(--safe); font-family: 'DM Mono', monospace; }
+
+  /* Responsive */
+  @media (max-width: 700px) {
+    .game-layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; }
+    .character-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ RESULT TOAST ══════════════════════════════════ -->
+<div class="result-toast" id="resultToast">
+  <div class="result-amount" id="toastAmount"></div>
+  <div class="result-msg" id="toastMsg"></div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 1: TITLE / CHARACTER SELECT
+═══════════════════════════════════════════════════ -->
+<div class="screen active" id="screen-title">
+  <div class="title-ornament">🎰</div>
+  <div class="title-main">The House<br>Always Wins</div>
+  <div class="title-sub">Financial Persona Simulator</div>
+
+  <div style="font-size:0.85rem; color:var(--muted); max-width:520px; text-align:center; margin-bottom:28px; line-height:1.6;">
+    Choose a character. Each has a different financial situation and a goal they're trying to reach.
+    Make gambling decisions at the casino — but watch what happens to your finances over time.
+  </div>
+
+  <div class="character-grid" id="characterGrid"></div>
+
+  <button class="btn btn-gold" id="startBtn" disabled onclick="startGame()">
+    Enter the Casino →
+  </button>
+
+  <div style="font-size:0.75rem; color:var(--muted); margin-top:16px; text-align:center;">
+    🏫 8th Grade Business Computer Science · Gambling & Sports Betting Unit
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 2: MAIN GAME
+═══════════════════════════════════════════════════ -->
+<div class="screen" id="screen-game">
+  <div class="top-bar">
+    <h1>🎰 The House Always Wins</h1>
+    <div class="persona-badge">
+      <div class="dot"></div>
+      <span id="topBarName">—</span>
+    </div>
+  </div>
+
+  <div class="game-layout">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="sidebar-section">
+        <h3>💰 Balance</h3>
+        <div class="balance-display" id="balanceDisplay">$0</div>
+        <div class="balance-change" id="balanceChange"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>🎯 Goal</h3>
+        <div class="goal-label">Trying to save for:</div>
+        <div class="goal-text" id="goalText">—</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" id="goalProgress" style="width:0%"></div>
+        </div>
+        <div class="progress-pct" id="goalPct">0%</div>
+        <div class="savings-compare" style="margin-top:10px;">
+          <div class="sc-label">FIF-3 · If saved instead</div>
+          <p>Total gambled: <strong id="totalGambledSidebar">$0</strong><br>
+          That's <strong id="goalPctIfSaved">0%</strong> of your goal if saved.</p>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>📊 Session Stats</h3>
+        <div class="stat-row"><span class="s-label">Rounds played</span><span class="s-val" id="statRounds">0</span></div>
+        <div class="stat-row"><span class="s-label">Total wagered</span><span class="s-val red" id="statWagered">$0</span></div>
+        <div class="stat-row"><span class="s-label">Total won</span><span class="s-val green" id="statWon">$0</span></div>
+        <div class="stat-row"><span class="s-label">Net result</span><span class="s-val" id="statNet">$0</span></div>
+        <div class="stat-row"><span class="s-label">House edge felt</span><span class="s-val red" id="statEdge">—</span></div>
+      </div>
+
+      <div class="sidebar-section">
+        <h3>🎮 Games</h3>
+        <div class="nav-tabs">
+          <div class="nav-tab active" onclick="switchPanel('roulette')" id="tab-roulette">
+            <span class="tab-icon">🎡</span> Roulette
+          </div>
+          <div class="nav-tab" onclick="switchPanel('slots')" id="tab-slots">
+            <span class="tab-icon">🎰</span> Slot Machine
+          </div>
+          <div class="nav-tab" onclick="switchPanel('lottery')" id="tab-lottery">
+            <span class="tab-icon">🎟️</span> Lottery
+          </div>
+          <div class="nav-tab" onclick="switchPanel('ledger')" id="tab-ledger">
+            <span class="tab-icon">📋</span> My Ledger
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn-outline btn-sm" onclick="endGame()" style="margin-top:auto;">
+        See My Results →
+      </button>
+    </div>
+
+    <!-- Main content -->
+    <div class="main-content">
+
+      <!-- ── ROULETTE PANEL ── -->
+      <div class="game-panel active" id="panel-roulette">
+        <div class="panel-title">Roulette</div>
+        <div class="panel-subtitle">American Roulette · 38 slots · House edge: 5.26%</div>
+
+        <div class="week-banner">
+          <span class="wb-label">💡 FIF-4 · Financial Services Industry</span>
+          <span class="wb-val">The casino profits from every spin, win or lose.</span>
+        </div>
+
+        <div class="odds-info">
+          <div class="odds-item"><div class="odot" style="background:#c0392b"></div>Red: 18/38 (47.4%) — pays 1:1</div>
+          <div class="odds-item"><div class="odot" style="background:#333"></div>Black: 18/38 (47.4%) — pays 1:1</div>
+          <div class="odds-item"><div class="odot" style="background:#27ae60"></div>Green (0/00): 2/38 (5.3%) — pays 17:1</div>
+        </div>
+
+        <div class="roulette-wheel-wrap">
+          <div style="position:relative; display:inline-block;">
+            <div class="roulette-pointer"></div>
+            <div class="roulette-wheel" id="rouletteWheel">
+              <div class="roulette-center" id="rouletteResult">?</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="spin-result-display neutral" id="rouletteResultDisplay">
+          Choose a bet and spin to play.
+        </div>
+
+        <div class="bet-amount-section">
+          <h4>Bet Amount</h4>
+          <div class="bet-chips" id="rouletteChips"></div>
+          <div class="current-bet">Current bet: <span id="rouletteCurrentBet">$0</span></div>
+        </div>
+
+        <div class="bet-options">
+          <div class="bet-opt red-bet" id="betRed" onclick="selectRouletteBet('red')">
+            🔴 Red<div class="payout">Pays 1:1</div>
+          </div>
+          <div class="bet-opt black-bet" id="betBlack" onclick="selectRouletteBet('black')">
+            ⚫ Black<div class="payout">Pays 1:1</div>
+          </div>
+          <div class="bet-opt green-bet" id="betGreen" onclick="selectRouletteBet('green')">
+            🟢 Green<div class="payout">Pays 17:1</div>
+          </div>
+        </div>
+
+        <button class="btn btn-gold" id="spinBtn" onclick="spinRoulette()" disabled>Spin the Wheel</button>
+      </div>
+
+      <!-- ── SLOTS PANEL ── -->
+      <div class="game-panel" id="panel-slots">
+        <div class="panel-title">Slot Machine</div>
+        <div class="panel-subtitle">Return to Player: 92% · House edge: 8%</div>
+
+        <div class="week-banner">
+          <span class="wb-label">💡 FIF-6 · Free Enterprise</span>
+          <span class="wb-val">Casinos compete on RTP % to attract players.</span>
+        </div>
+
+        <div class="odds-info">
+          <div class="odds-item">🎯 Three of a kind: ~2% chance · pays 10x</div>
+          <div class="odds-item">⚡ Two of a kind: ~20% chance · pays 1.5x</div>
+          <div class="odds-item">💸 No match: ~78% chance · lose your bet</div>
+        </div>
+
+        <div class="slot-machine">
+          <div class="slot-reels">
+            <div class="reel" id="reel0"><div class="reel-symbol" id="sym0">🎰</div></div>
+            <div class="reel" id="reel1"><div class="reel-symbol" id="sym1">🎰</div></div>
+            <div class="reel" id="reel2"><div class="reel-symbol" id="sym2">🎰</div></div>
+          </div>
+          <div class="spin-result-display neutral" id="slotsResultDisplay">Choose a bet and pull the lever.</div>
+        </div>
+
+        <div class="bet-amount-section">
+          <h4>Bet Amount</h4>
+          <div class="bet-chips" id="slotsChips"></div>
+          <div class="current-bet">Current bet: <span id="slotsCurrentBet">$0</span></div>
+        </div>
+
+        <button class="btn btn-gold" id="slotsBtn" onclick="pullSlots()" disabled>🎰 Pull the Lever</button>
+      </div>
+
+      <!-- ── LOTTERY PANEL ── -->
+      <div class="game-panel" id="panel-lottery">
+        <div class="panel-title">Scratch-Off Lottery</div>
+        <div class="panel-subtitle">$5 per ticket · Odds: 1 in 4.2 chance of any prize</div>
+
+        <div class="week-banner">
+          <span class="wb-label">💡 FIF-3 · Personal Financial Goals</span>
+          <span class="wb-val">$5/ticket × 52 weeks = $260/year on lottery alone.</span>
+        </div>
+
+        <div class="odds-info">
+          <div class="odds-item">🏆 Jackpot ($500): 1 in 50,000</div>
+          <div class="odds-item">🥈 Big win ($50): 1 in 500</div>
+          <div class="odds-item">🥉 Small win ($10): 1 in 25</div>
+          <div class="odds-item">🥉 Break even ($5): 1 in 10</div>
+          <div class="odds-item">💸 Lose: ~76% of tickets</div>
+        </div>
+
+        <div class="lottery-ticket-cost" id="lotteryStatus">
+          Buy a $5 scratch-off ticket and reveal the squares.
+        </div>
+
+        <div class="scratch-area" id="scratchArea"></div>
+
+        <div style="text-align:center;">
+          <button class="btn btn-gold" id="buyTicketBtn" onclick="buyLotteryTicket()">Buy Ticket — $5</button>
+          <button class="btn btn-outline" id="revealAllBtn" onclick="revealAllScratch()" style="display:none; margin-left:10px;">Reveal All</button>
+        </div>
+
+        <div class="spin-result-display neutral" id="lotteryResultDisplay" style="margin-top:16px;">
+          Buy a ticket to play.
+        </div>
+      </div>
+
+      <!-- ── LEDGER PANEL ── -->
+      <div class="game-panel" id="panel-ledger">
+        <div class="panel-title">My Financial Ledger</div>
+        <div class="panel-subtitle">Every transaction tracked — FIF-5 · Accounting Procedures</div>
+
+        <div style="margin-bottom:16px; font-size:0.83rem; color:var(--muted);">
+          A real accounting ledger records every financial transaction. Casinos track this data on you automatically.
+        </div>
+
+        <div style="overflow-x:auto;">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Type</th>
+                <th>Description</th>
+                <th>Amount</th>
+                <th>Balance</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div><!-- /main-content -->
+  </div><!-- /game-layout -->
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 3: SUMMARY
+═══════════════════════════════════════════════════ -->
+<div class="screen" id="screen-summary">
+  <div class="summary-card">
+    <div class="title-ornament" style="margin-bottom:12px;">📊</div>
+    <div class="summary-title" id="summaryTitle">Session Complete</div>
+    <div style="font-size:0.85rem; color:var(--muted); margin-bottom:8px;" id="summaryPersona"></div>
+
+    <div class="summary-stat-grid" id="summaryStats"></div>
+
+    <div id="summaryInsights"></div>
+
+    <div class="standard-tags" id="summaryTags"></div>
+  </div>
+
+  <div class="summary-card">
+    <div style="font-family:'Playfair Display',serif; font-size:1.3rem; color:var(--gold2); margin-bottom:16px;">
+      📝 Reflection Questions
+    </div>
+    <div style="font-size:0.78rem; color:var(--muted); margin-bottom:16px;">
+      Answer these in your packet or as directed by your teacher.
+    </div>
+    <div class="reflection-grid" id="reflectionQuestions"></div>
+  </div>
+
+  <button class="btn btn-outline" onclick="resetGame()" style="margin-bottom:40px;">
+    ← Play Again with a New Character
+  </button>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════
+
+const CHARACTERS = [
+  {
+    id: 'marcus',
+    name: 'Marcus',
+    avatar: '👦🏾',
+    tagline: 'Part-time worker · Tight budget',
+    color: '#e74c3c',
+    income: 80,        // weekly take-home
+    expenses: 65,      // weekly fixed expenses
+    startBalance: 120,
+    goalAmount: 1200,
+    goalLabel: 'Used car ($1,200)',
+    bio: 'Marcus works part-time at a grocery store and takes the bus everywhere. He\'s been saving up for a used car so he can get a better job across town.',
+    weeklySpare: 15,
+  },
+  {
+    id: 'priya',
+    name: 'Priya',
+    avatar: '👧🏽',
+    tagline: 'Middle income · Has savings',
+    color: '#3498db',
+    income: 200,
+    expenses: 140,
+    startBalance: 800,
+    goalAmount: 2500,
+    goalLabel: 'College fund ($2,500)',
+    bio: 'Priya babysits and tutors younger students. Her parents have a small savings account for her. She wants to build it up for college application fees and a laptop.',
+    weeklySpare: 60,
+  },
+  {
+    id: 'deshawn',
+    name: 'DeShawn',
+    avatar: '👨🏿',
+    tagline: 'Unemployed · Behind on bills',
+    color: '#e67e22',
+    income: 50,
+    expenses: 90,
+    startBalance: 200,
+    goalAmount: 900,
+    goalLabel: 'Catch up on rent ($900)',
+    bio: 'DeShawn recently lost his job and is struggling to cover rent and utilities. He sees the lottery as a way to catch up fast. He\'s already behind by $900.',
+    weeklySpare: -40,
+  },
+  {
+    id: 'carmen',
+    name: 'Carmen',
+    avatar: '👩🏻',
+    tagline: 'Higher income · Disposable cash',
+    color: '#9b59b6',
+    income: 450,
+    expenses: 280,
+    startBalance: 2200,
+    goalAmount: 5000,
+    goalLabel: 'Investment account ($5,000)',
+    bio: 'Carmen has a solid part-time job and her parents cover most of her expenses. She thinks of gambling as entertainment. But even for Carmen, the math doesn\'t change.',
+    weeklySpare: 170,
+  },
+];
+
+const SLOT_SYMBOLS = ['🍒','🍋','🔔','⭐','🍀','💎','🎰','🍇'];
+
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+let state = {
+  character: null,
+  balance: 0,
+  startBalance: 0,
+  totalWagered: 0,
+  totalWon: 0,
+  rounds: 0,
+  ledger: [],
+  rouletteBet: null,
+  rouletteAmount: 0,
+  slotsAmount: 0,
+  lotteryActive: false,
+  lotteryTicketCost: 5,
+  scratchValues: [],
+  scratchRevealed: [],
+};
+
+// ══════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════
+function init() {
+  renderCharacterCards();
+}
+
+function renderCharacterCards() {
+  const grid = document.getElementById('characterGrid');
+  grid.innerHTML = CHARACTERS.map(c => `
+    <div class="char-card" id="card-${c.id}" style="--char-color:${c.color}" onclick="selectChar('${c.id}')">
+      <div class="char-avatar">${c.avatar}</div>
+      <div class="char-name">${c.name}</div>
+      <div class="char-tagline">${c.tagline}</div>
+      <div class="char-stats">
+        <div class="char-stat"><span class="label">Starting balance</span><span class="value">$${c.startBalance}</span></div>
+        <div class="char-stat"><span class="label">Weekly income</span><span class="value">$${c.income}/wk</span></div>
+        <div class="char-stat"><span class="label">Weekly expenses</span><span class="value">$${c.expenses}/wk</span></div>
+        <div class="char-stat"><span class="label">Weekly spare</span><span class="value" style="color:${c.weeklySpare < 0 ? '#e74c3c' : '#27ae60'}">${c.weeklySpare < 0 ? '-$' + Math.abs(c.weeklySpare) : '$' + c.weeklySpare}</span></div>
+      </div>
+      <div class="char-goal"><strong>Goal</strong>${c.goalLabel}</div>
+    </div>
+  `).join('');
+}
+
+function selectChar(id) {
+  document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('card-' + id).classList.add('selected');
+  state.character = CHARACTERS.find(c => c.id === id);
+  document.getElementById('startBtn').disabled = false;
+}
+
+function startGame() {
+  const c = state.character;
+  state.balance = c.startBalance;
+  state.startBalance = c.startBalance;
+  state.totalWagered = 0;
+  state.totalWon = 0;
+  state.rounds = 0;
+  state.ledger = [];
+  state.rouletteBet = null;
+  state.rouletteAmount = 0;
+  state.slotsAmount = 0;
+
+  addLedgerEntry('start', 'Starting balance', c.startBalance, c.startBalance);
+
+  document.getElementById('topBarName').textContent = c.name + ' · ' + c.tagline;
+  document.getElementById('goalText').textContent = c.goalLabel;
+
+  buildChips('rouletteChips', 'roulette');
+  buildChips('slotsChips', 'slots');
+
+  resetLotteryDisplay();
+  updateUI();
+  switchScreen('screen-game');
+  switchPanel('roulette');
+}
+
+// ══════════════════════════════════════════════════
+// CHIP BUILDERS
+// ══════════════════════════════════════════════════
+function getChipValues() {
+  const bal = state.balance;
+  const vals = [1, 5, 10, 25, 50];
+  return vals.filter(v => v <= bal);
+}
+
+function buildChips(containerId, game) {
+  const container = document.getElementById(containerId);
+  const vals = getChipValues();
+  const colors = ['#e74c3c','#3498db','#27ae60','#9b59b6','#e67e22'];
+  container.innerHTML = vals.map((v, i) => `
+    <div class="chip" style="background:${colors[i % colors.length]}"
+         onclick="selectChip(${v}, '${game}')" id="chip-${game}-${v}">
+      $${v}
+    </div>
+  `).join('');
+  container.innerHTML += `<span class="chip-clear" onclick="clearChip('${game}')">✕ clear</span>`;
+}
+
+function selectChip(val, game) {
+  if (val > state.balance) return;
+  document.querySelectorAll(`[id^="chip-${game}-"]`).forEach(c => c.classList.remove('selected'));
+  document.getElementById(`chip-${game}-${val}`).classList.add('selected');
+
+  if (game === 'roulette') {
+    state.rouletteAmount = val;
+    document.getElementById('rouletteCurrentBet').textContent = '$' + val;
+    checkRouletteReady();
+  } else if (game === 'slots') {
+    state.slotsAmount = val;
+    document.getElementById('slotsCurrentBet').textContent = '$' + val;
+    document.getElementById('slotsBtn').disabled = false;
+  }
+}
+
+function clearChip(game) {
+  document.querySelectorAll(`[id^="chip-${game}-"]`).forEach(c => c.classList.remove('selected'));
+  if (game === 'roulette') {
+    state.rouletteAmount = 0;
+    document.getElementById('rouletteCurrentBet').textContent = '$0';
+    document.getElementById('spinBtn').disabled = true;
+  } else if (game === 'slots') {
+    state.slotsAmount = 0;
+    document.getElementById('slotsCurrentBet').textContent = '$0';
+    document.getElementById('slotsBtn').disabled = true;
+  }
+}
+
+// ══════════════════════════════════════════════════
+// ROULETTE
+// ══════════════════════════════════════════════════
+function selectRouletteBet(color) {
+  state.rouletteBet = color;
+  ['red','black','green'].forEach(c => document.getElementById('bet' + cap(c)).classList.remove('selected'));
+  document.getElementById('bet' + cap(color)).classList.add('selected');
+  checkRouletteReady();
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+function checkRouletteReady() {
+  document.getElementById('spinBtn').disabled = !(state.rouletteBet && state.rouletteAmount > 0);
+}
+
+function spinRoulette() {
+  if (!state.rouletteBet || state.rouletteAmount <= 0) return;
+  if (state.rouletteAmount > state.balance) return;
+
+  document.getElementById('spinBtn').disabled = true;
+
+  // Spin animation
+  const wheel = document.getElementById('rouletteWheel');
+  const extra = 720 + Math.random() * 360;
+  const current = parseInt(wheel.style.transform?.replace('rotate(','') || '0') || 0;
+  wheel.style.transition = 'transform 3s cubic-bezier(0.17, 0.67, 0.12, 1.0)';
+  wheel.style.transform = `rotate(${current + extra}deg)`;
+
+  setTimeout(() => {
+    // Determine outcome: 18 red, 18 black, 2 green out of 38
+    const r = Math.random();
+    let outcome;
+    if (r < 18/38) outcome = 'red';
+    else if (r < 36/38) outcome = 'black';
+    else outcome = 'green';
+
+    const symbols = { red: '🔴', black: '⚫', green: '🟢' };
+    document.getElementById('rouletteResult').textContent = symbols[outcome];
+
+    const wager = state.rouletteAmount;
+    state.totalWagered += wager;
+    state.rounds++;
+    state.balance -= wager;
+
+    let winAmount = 0;
+    let won = false;
+    if (outcome === state.rouletteBet) {
+      const multiplier = outcome === 'green' ? 17 : 1;
+      winAmount = wager * (multiplier + 1);
+      state.balance += winAmount;
+      state.totalWon += winAmount;
+      won = true;
+    }
+
+    const net = won ? winAmount - wager : -wager;
+    addLedgerEntry('roulette',
+      `Roulette · bet ${state.rouletteBet}, landed ${outcome}`,
+      net, state.balance);
+
+    const rd = document.getElementById('rouletteResultDisplay');
+    if (won) {
+      rd.className = 'spin-result-display win';
+      rd.textContent = `✅ ${cap(outcome)}! You won $${winAmount - wager}!`;
+      showToast(true, `+$${winAmount - wager}`, `Ball landed on ${outcome} — you won!`);
+    } else {
+      rd.className = 'spin-result-display lose';
+      rd.textContent = `❌ ${cap(outcome)}. You bet ${state.rouletteBet}. Lost $${wager}.`;
+      showToast(false, `-$${wager}`, `Ball landed on ${outcome} — better luck next time.`);
+    }
+
+    updateUI();
+    buildChips('rouletteChips', 'roulette');
+    document.getElementById('spinBtn').disabled = false;
+    if (state.rouletteAmount > state.balance) {
+      clearChip('roulette');
+    }
+  }, 3200);
+}
+
+// ══════════════════════════════════════════════════
+// SLOTS
+// ══════════════════════════════════════════════════
+function pullSlots() {
+  if (state.slotsAmount <= 0 || state.slotsAmount > state.balance) return;
+  document.getElementById('slotsBtn').disabled = true;
+
+  const wager = state.slotsAmount;
+  state.totalWagered += wager;
+  state.rounds++;
+  state.balance -= wager;
+
+  // Spin animation
+  const reelIds = ['reel0','reel1','reel2'];
+  reelIds.forEach(id => document.getElementById(id).classList.add('spinning'));
+
+  const finalSyms = [0,1,2].map(() => SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]);
+
+  // Stagger stop
+  reelIds.forEach((id, i) => {
+    setTimeout(() => {
+      document.getElementById(id).classList.remove('spinning');
+      document.getElementById('sym' + i).textContent = finalSyms[i];
+    }, 600 + i * 400);
+  });
+
+  setTimeout(() => {
+    const [a, b, c] = finalSyms;
+    let winAmount = 0;
+    let resultText = '';
+    let won = false;
+
+    if (a === b && b === c) {
+      winAmount = wager * 10;
+      resultText = `🎉 JACKPOT! Three ${a}! Won $${winAmount - wager}!`;
+      won = true;
+    } else if (a === b || b === c || a === c) {
+      winAmount = Math.floor(wager * 1.5);
+      resultText = `⚡ Two of a kind! Won $${winAmount - wager}!`;
+      won = true;
+    } else {
+      resultText = `💸 No match. Lost $${wager}.`;
+    }
+
+    if (winAmount > 0) {
+      state.balance += winAmount;
+      state.totalWon += winAmount;
+    }
+
+    const net = winAmount > 0 ? winAmount - wager : -wager;
+    addLedgerEntry('slots', `Slots · ${a}${b}${c}`, net, state.balance);
+
+    const sd = document.getElementById('slotsResultDisplay');
+    sd.className = 'spin-result-display ' + (won ? 'win' : 'lose');
+    sd.textContent = resultText;
+
+    if (won) showToast(true, `+$${winAmount - wager}`, resultText);
+    else showToast(false, `-$${wager}`, 'No match this time.');
+
+    updateUI();
+    buildChips('slotsChips', 'slots');
+    document.getElementById('slotsBtn').disabled = false;
+    if (state.slotsAmount > state.balance) clearChip('slots');
+  }, 1800);
+}
+
+// ══════════════════════════════════════════════════
+// LOTTERY
+// ══════════════════════════════════════════════════
+function buyLotteryTicket() {
+  if (state.lotteryTicketCost > state.balance) {
+    alert("You don't have enough for a ticket.");
+    return;
+  }
+  state.balance -= state.lotteryTicketCost;
+  state.totalWagered += state.lotteryTicketCost;
+  state.rounds++;
+  state.lotteryActive = true;
+
+  // Generate 9 scratch cells
+  state.scratchValues = generateScratchValues();
+  state.scratchRevealed = new Array(9).fill(false);
+
+  renderScratchCells();
+  document.getElementById('buyTicketBtn').style.display = 'none';
+  document.getElementById('revealAllBtn').style.display = 'inline-block';
+  document.getElementById('lotteryStatus').textContent = 'Click each square to scratch!';
+  document.getElementById('lotteryResultDisplay').className = 'spin-result-display neutral';
+  document.getElementById('lotteryResultDisplay').textContent = 'Scratch the squares to reveal your prize.';
+
+  addLedgerEntry('lottery', 'Lottery ticket purchase', -state.lotteryTicketCost, state.balance);
+  updateUI();
+}
+
+function generateScratchValues() {
+  // Determine win type based on odds
+  const r = Math.random();
+  let prizes;
+  if (r < 1/50000) {
+    prizes = [500, 500, 500, 10, 5, 0, 0, 0, 0];
+  } else if (r < 1/500) {
+    prizes = [50, 50, 50, 10, 5, 0, 0, 0, 0];
+  } else if (r < 1/25) {
+    prizes = [10, 10, 10, 5, 0, 0, 0, 0, 0];
+  } else if (r < 1/10) {
+    prizes = [5, 5, 5, 0, 0, 0, 0, 0, 0];
+  } else {
+    prizes = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  }
+  // Shuffle
+  for (let i = prizes.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [prizes[i], prizes[j]] = [prizes[j], prizes[i]];
+  }
+  return prizes;
+}
+
+function renderScratchCells() {
+  const area = document.getElementById('scratchArea');
+  area.innerHTML = state.scratchValues.map((val, i) => `
+    <div class="scratch-cell ${state.scratchRevealed[i] ? 'revealed' : ''}"
+         id="scratch-${i}" onclick="revealCell(${i})">
+      <div class="cover">SCRATCH</div>
+      <div class="prize">${val > 0 ? '💰' : '❌'}<br><span style="font-size:0.7rem">${val > 0 ? '$'+val : ''}</span></div>
+    </div>
+  `).join('');
+}
+
+function revealCell(i) {
+  if (state.scratchRevealed[i] || !state.lotteryActive) return;
+  state.scratchRevealed[i] = true;
+  const cell = document.getElementById('scratch-' + i);
+  cell.classList.add('revealed');
+
+  if (state.scratchRevealed.every(v => v)) {
+    finalizeLottery();
+  }
+}
+
+function revealAllScratch() {
+  state.scratchRevealed = new Array(9).fill(true);
+  renderScratchCells();
+  finalizeLottery();
+}
+
+function finalizeLottery() {
+  // Find three matching values
+  const counts = {};
+  state.scratchValues.forEach(v => { if (v > 0) counts[v] = (counts[v] || 0) + 1; });
+  let prize = 0;
+  Object.entries(counts).forEach(([val, cnt]) => { if (cnt >= 3) prize = Math.max(prize, parseInt(val)); });
+
+  state.lotteryActive = false;
+  document.getElementById('revealAllBtn').style.display = 'none';
+  document.getElementById('buyTicketBtn').style.display = 'inline-block';
+
+  const rd = document.getElementById('lotteryResultDisplay');
+  if (prize > 0) {
+    state.balance += prize;
+    state.totalWon += prize;
+    addLedgerEntry('lottery', `Lottery prize`, prize, state.balance);
+    rd.className = 'spin-result-display win';
+    rd.textContent = `🏆 You won $${prize}! (Net: +$${prize - 5} after ticket cost)`;
+    showToast(true, `+$${prize}`, `Lottery prize: $${prize}`);
+  } else {
+    rd.className = 'spin-result-display lose';
+    rd.textContent = `❌ No prize. Lost $5 on this ticket.`;
+    showToast(false, `-$5`, 'Better luck next time.');
+  }
+
+  updateUI();
+}
+
+function resetLotteryDisplay() {
+  state.lotteryActive = false;
+  state.scratchValues = [];
+  state.scratchRevealed = [];
+  document.getElementById('scratchArea').innerHTML = '';
+  document.getElementById('buyTicketBtn').style.display = 'inline-block';
+  document.getElementById('revealAllBtn').style.display = 'none';
+  document.getElementById('lotteryStatus').textContent = 'Buy a $5 scratch-off ticket and reveal the squares.';
+  document.getElementById('lotteryResultDisplay').className = 'spin-result-display neutral';
+  document.getElementById('lotteryResultDisplay').textContent = 'Buy a ticket to play.';
+}
+
+// ══════════════════════════════════════════════════
+// LEDGER
+// ══════════════════════════════════════════════════
+function addLedgerEntry(type, desc, amount, balance) {
+  state.ledger.push({ type, desc, amount, balance, num: state.ledger.length + 1 });
+  renderLedger();
+}
+
+function renderLedger() {
+  const tbody = document.getElementById('ledgerBody');
+  tbody.innerHTML = [...state.ledger].reverse().map(e => `
+    <tr>
+      <td style="color:var(--muted); font-family:'DM Mono',monospace">${e.num}</td>
+      <td><span class="type-badge badge-${e.type}">${e.type}</span></td>
+      <td style="font-size:0.8rem">${e.desc}</td>
+      <td class="${e.amount >= 0 ? 'amt-pos' : 'amt-neg'}">${e.amount >= 0 ? '+$'+e.amount : '-$'+Math.abs(e.amount)}</td>
+      <td style="font-family:'DM Mono',monospace; font-size:0.8rem">$${e.balance}</td>
+    </tr>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════
+// UI UPDATES
+// ══════════════════════════════════════════════════
+function updateUI() {
+  const c = state.character;
+  document.getElementById('balanceDisplay').textContent = '$' + state.balance;
+
+  const diff = state.balance - state.startBalance;
+  const bc = document.getElementById('balanceChange');
+  bc.textContent = (diff >= 0 ? '+$' : '-$') + Math.abs(diff) + ' from start';
+  bc.className = 'balance-change ' + (diff >= 0 ? 'pos' : 'neg');
+
+  const pct = Math.min(100, Math.round((state.balance / c.goalAmount) * 100));
+  document.getElementById('goalProgress').style.width = pct + '%';
+  document.getElementById('goalPct').textContent = pct + '% of goal reached';
+
+  document.getElementById('statRounds').textContent = state.rounds;
+  document.getElementById('statWagered').textContent = '$' + state.totalWagered;
+  document.getElementById('statWon').textContent = '$' + state.totalWon;
+
+  const net = state.totalWon - state.totalWagered;
+  const netEl = document.getElementById('statNet');
+  netEl.textContent = (net >= 0 ? '+$' : '-$') + Math.abs(net);
+  netEl.className = 's-val ' + (net >= 0 ? 'green' : 'red');
+
+  if (state.totalWagered > 0) {
+    const edgeFelt = Math.round(((state.totalWagered - state.totalWon) / state.totalWagered) * 100);
+    document.getElementById('statEdge').textContent = edgeFelt + '%';
+  }
+
+  const totalGambled = state.totalWagered;
+  document.getElementById('totalGambledSidebar').textContent = '$' + totalGambled;
+  const pctIfSaved = Math.min(100, Math.round((totalGambled / c.goalAmount) * 100));
+  document.getElementById('goalPctIfSaved').textContent = pctIfSaved + '%';
+}
+
+// ══════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════
+function showToast(win, amount, msg) {
+  const t = document.getElementById('resultToast');
+  document.getElementById('toastAmount').textContent = amount;
+  document.getElementById('toastMsg').textContent = msg;
+  t.className = 'result-toast ' + (win ? 'win' : 'lose') + ' show';
+  setTimeout(() => t.className = 'result-toast ' + (win ? 'win' : 'lose'), 2800);
+}
+
+// ══════════════════════════════════════════════════
+// SUMMARY
+// ══════════════════════════════════════════════════
+function endGame() {
+  const c = state.character;
+  const net = state.balance - state.startBalance;
+  const goalReached = state.balance >= c.goalAmount;
+  const pctOfGoal = Math.round((state.balance / c.goalAmount) * 100);
+  const savedInstead = state.totalWagered;
+  const pctIfSaved = Math.round((savedInstead / c.goalAmount) * 100);
+
+  document.getElementById('summaryTitle').textContent = c.avatar + ' ' + c.name + ' — Session Complete';
+  document.getElementById('summaryPersona').textContent = c.tagline + ' · Goal: ' + c.goalLabel;
+
+  document.getElementById('summaryStats').innerHTML = `
+    <div class="summary-stat">
+      <div class="ss-label">Final balance</div>
+      <div class="ss-val ${state.balance >= state.startBalance ? 'green' : 'red'}">$${state.balance}</div>
+    </div>
+    <div class="summary-stat">
+      <div class="ss-label">Net change</div>
+      <div class="ss-val ${net >= 0 ? 'green' : 'red'}">${net >= 0 ? '+' : ''}$${net}</div>
+    </div>
+    <div class="summary-stat">
+      <div class="ss-label">Total wagered</div>
+      <div class="ss-val red">$${state.totalWagered}</div>
+    </div>
+    <div class="summary-stat">
+      <div class="ss-label">Goal progress</div>
+      <div class="ss-val ${goalReached ? 'green' : 'gold'}">${pctOfGoal}%</div>
+    </div>
+    <div class="summary-stat">
+      <div class="ss-label">Rounds played</div>
+      <div class="ss-val gold">${state.rounds}</div>
+    </div>
+    <div class="summary-stat">
+      <div class="ss-label">If wagered $ saved instead</div>
+      <div class="ss-val green">${pctIfSaved}% of goal</div>
+    </div>
+  `;
+
+  const insights = [];
+
+  if (net < 0) {
+    insights.push({
+      label: 'FIF-3 · Personal Financial Goals',
+      text: `${c.name} ended with $${Math.abs(net)} less than they started. That money came directly out of their path toward their goal: ${c.goalLabel}. Gambling moved them further away, not closer.`,
+    });
+  } else {
+    insights.push({
+      label: 'FIF-3 · Personal Financial Goals',
+      text: `${c.name} came out ahead by $${net} this session. But the expected value is still negative — over hundreds of sessions, the house edge means most players lose. A lucky session isn't a financial strategy.`,
+    });
+  }
+
+  if (state.totalWagered > 0) {
+    insights.push({
+      label: 'FIF-4 · Financial Services Industry',
+      text: `The casino wagered $${state.totalWagered} of ${c.name}'s money across ${state.rounds} rounds. Casinos are businesses — every game is engineered to return less than it takes in. The house made its expected profit regardless of ${c.name}'s individual result.`,
+    });
+  }
+
+  if (savedInstead > 0) {
+    insights.push({
+      label: 'FIF-6 · Free Enterprise + FIF-3 · Goals',
+      text: `If ${c.name} had saved the $${savedInstead} they gambled instead, they'd be at ${pctIfSaved}% of their goal. Saving is a competing product to gambling — and in the free enterprise system, both businesses compete for the same dollars.`,
+    });
+  }
+
+  document.getElementById('summaryInsights').innerHTML = insights.map(i => `
+    <div class="insight-box">
+      <div class="ib-label">★ ${i.label}</div>
+      <p>${i.text}</p>
+    </div>
+  `).join('');
+
+  document.getElementById('summaryTags').innerHTML =
+    ['FIF-3','FIF-4','FIF-5','FIF-6','FIF-7'].map(t => `<span class="std-tag">${t}</span>`).join('');
+
+  const reflections = [
+    {
+      num: 'Reflection 1 · FIF-3',
+      q: `${c.name}'s goal is ${c.goalLabel}. Based on your session, how did gambling affect their progress toward that goal? Would saving that money have been a faster path?`,
+    },
+    {
+      num: 'Reflection 2 · FIF-4 + FIF-6',
+      q: `You just experienced what a casino's customer experiences. What does this tell you about how the gambling industry makes money? How is it similar to or different from other businesses you know?`,
+    },
+    {
+      num: 'Reflection 3 · FIF-5',
+      q: `Look at the ledger from your session. What patterns do you notice over time? What would this ledger look like after a year of weekly play?`,
+    },
+    {
+      num: 'Reflection 4 · FIF-7',
+      q: `This simulator runs entirely in a browser with no download needed. Many real lottery and casino apps work the same way. What does easy mobile/online access to gambling mean for people like ${c.name}?`,
+    },
+  ];
+
+  document.getElementById('reflectionQuestions').innerHTML = reflections.map(r => `
+    <div class="reflect-q">
+      <div class="rq-num">${r.num}</div>
+      <p>${r.q}</p>
+    </div>
+  `).join('');
+
+  switchScreen('screen-summary');
+}
+
+function resetGame() {
+  state = {
+    character: null, balance: 0, startBalance: 0,
+    totalWagered: 0, totalWon: 0, rounds: 0,
+    ledger: [], rouletteBet: null, rouletteAmount: 0,
+    slotsAmount: 0, lotteryActive: false,
+    lotteryTicketCost: 5, scratchValues: [], scratchRevealed: [],
+  };
+  document.querySelectorAll('.char-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('startBtn').disabled = true;
+  switchScreen('screen-title');
+}
+
+// ══════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════
+function switchScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function switchPanel(name) {
+  document.querySelectorAll('.game-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ══════════════════════════════════════════════════
+// START
+// ══════════════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
